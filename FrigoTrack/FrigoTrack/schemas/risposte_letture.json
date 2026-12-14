@@ -1,0 +1,25 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Risposta letture",
+    "type": "object",
+    "required": [ "id_sensore", "letture" ],
+    "properties": {
+        "id_sensore": { "type": "string" },
+        "letture": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [ "id_sensore", "timestamp", "tipo_carico", "temperatura_c" ],
+                "properties": {
+                    "id_sensore": { "type": "string" },
+                    "timestamp": { "type": "string" },
+                    "tipo_carico": { "type": "string" },
+                    "temperatura_c": { "type": "number" },
+                    "umidita": { "type": "number" },
+                    "batteria": { "type": "integer" }
+                }
+            }
+        }
+    },
+    "additionalProperties": false
+}w

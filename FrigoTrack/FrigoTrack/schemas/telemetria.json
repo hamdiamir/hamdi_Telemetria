@@ -6,7 +6,7 @@
     "properties": {
         "id_sensore": {
             "type": "string",
-            "pattern": "^[A-Z]+[A-Z]{2}-[0-9]{3}$"
+            "pattern": "^[A-Z]+-[A-Z]{2}-[0-9]{3}$"
         },
         "timestamp": {
             "type": "string",

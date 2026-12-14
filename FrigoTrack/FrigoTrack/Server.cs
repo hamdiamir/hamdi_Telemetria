@@ -11,6 +11,7 @@ using static System.Collections.Specialized.BitVector32;
 
 namespace FrigoTrack
 {
+    // Server HTTP multithread che gestisce sessioni crittografate, telemetria e allarmi
     class ServerHttp
     {
         class DatiSessione
@@ -19,6 +20,7 @@ namespace FrigoTrack
             public byte[] chiaveCondivisa;
         }
 
+        // Dizionario thread-safe per memorizzare le chiavi delle sessioni attive
         static ConcurrentDictionary<string, DatiSessione> sessioniAttive = new ConcurrentDictionary<string, DatiSessione>();
         static string cartellaDati = "./data_received";
 
@@ -31,6 +33,7 @@ namespace FrigoTrack
             ascoltatoreHttp.Start();
             Console.WriteLine("Server HTTP avviato su http://localhost:8080/");
 
+            // Loop infinito di ascolto: delega ogni richiesta al ThreadPool per gestire più client insieme
             while (true)
             {
                 HttpListenerContext contesto = ascoltatoreHttp.GetContext();
@@ -38,6 +41,7 @@ namespace FrigoTrack
             }
         }
 
+        // Router principale delle API
         static void GestisciRichiesta(HttpListenerContext contesto)
         {
             string percorso = contesto.Request.Url.AbsolutePath;
@@ -69,6 +73,7 @@ namespace FrigoTrack
             }
         }
 
+        // Completa lo scambio Diffie-Hellman e crea una nuova sessione
         static void GestisciHandshake(HttpListenerContext contesto, string corpo)
         {
             try
@@ -78,12 +83,14 @@ namespace FrigoTrack
                 BigInteger generatoreG = BigInteger.Parse((string)richiestaJson["g"]);
                 BigInteger chiaveClientA = BigInteger.Parse((string)richiestaJson["A"]);
 
+                // Calcola la chiave pubblica del server (B = g^b mod p) e il segreto condiviso (S = A^b mod p)
                 BigInteger segretoB = GestoreCrittografia.GeneraSegreto(numeroPrimoP);
                 BigInteger chiaveServerB = GestoreCrittografia.CalcolaPotenzaModulare(generatoreG, segretoB, numeroPrimoP);
 
                 BigInteger segretoCondiviso = GestoreCrittografia.CalcolaPotenzaModulare(chiaveClientA, segretoB, numeroPrimoP);
                 byte[] chiaveSimmetrica = GestoreCrittografia.DerivaChiave(segretoCondiviso);
 
+                // Salva la sessione in memoria associandola a un ID univoco
                 string identificativoSessione = Guid.NewGuid().ToString("N").Substring(0, 8);
                 sessioniAttive[identificativoSessione] = new DatiSessione { idSessione = identificativoSessione, chiaveCondivisa = chiaveSimmetrica };
 
@@ -100,6 +107,7 @@ namespace FrigoTrack
             }
         }
 
+        // Riceve i dati del sensore, li salva su file e controlla le soglie di temperatura
         static void GestisciTelemetria(HttpListenerContext contesto, string corpo)
         {
             string testoDecifrato = spacchettaEdecifra(contesto, corpo, out DatiSessione sessione);
@@ -116,9 +124,11 @@ namespace FrigoTrack
             double temperatura = (double)dati["temperatura_c"];
             string tipoCarico = (string)dati["tipo_carico"];
 
+            // Salva la lettura in append nel file JSON Lines dedicato al sensore
             string percorsoFile = Path.Combine(cartellaDati, $"{idSensore}.json");
             File.AppendAllText(percorsoFile, dati.ToString(Formatting.None) + Environment.NewLine);
 
+            // Verifica il rispetto della catena del freddo in base alla tipologia di carico
             bool allarmeAttivo = false;
             string messaggioAllarme = "OK";
             if (tipoCarico == "farmaci" && (temperatura < 2.0 || temperatura > 8.0))
@@ -142,6 +152,7 @@ namespace FrigoTrack
             InviaRispostaCifrata(contesto, 200, sessione.chiaveCondivisa, rispostaOggetto);
         }
 
+        // Restituisce lo storico delle letture salvate per uno specifico sensore
         static void GestisciLetture(HttpListenerContext contesto, string corpo)
         {
             string testoDecifrato = spacchettaEdecifra(contesto, corpo, out DatiSessione sessione);
@@ -177,6 +188,7 @@ namespace FrigoTrack
             InviaRispostaCifrata(contesto, 200, sessione.chiaveCondivisa, risposta);
         }
 
+        // Rimuove la sessione attiva dalla memoria
         static void GestisciChiusura(HttpListenerContext contesto, string corpo)
         {
             string testoDecifrato = spacchettaEdecifra(contesto, corpo, out DatiSessione sessione);
@@ -186,6 +198,7 @@ namespace FrigoTrack
             InviaRispostaCifrata(contesto, 200, sessione.chiaveCondivisa, new JObject { ["stato"] = "Sessione chiusa" });
         }
 
+        // Estrae l'ID sessione dalla busta, recupera la chiave e decifra il payload
         static string spacchettaEdecifra(HttpListenerContext contesto, string corpo, out DatiSessione sessione)
         {
             sessione = null; // Assegnazione iniziale obbligatoria per i parametri out
@@ -220,6 +233,7 @@ namespace FrigoTrack
             }
         }
 
+        // Valida il JSON decifrato rispetto a uno schema esterno (se presente su disco)
         static bool ValidaJson(string testoJson, string percorsoSchema, out string errore)
         {
             errore = null;
@@ -238,6 +252,7 @@ namespace FrigoTrack
             return valido;
         }
 
+        // Cifra un oggetto JSON e lo invia avvolto nella busta standard (ciphertext + tag)
         static void InviaRispostaCifrata(HttpListenerContext contesto, int codiceStato, byte[] chiaveSimmetrica, JObject caricoJson)
         {
             GestoreCrittografia.Cifra(caricoJson.ToString(Formatting.None), chiaveSimmetrica, out string cifrato, out string tag);
@@ -249,6 +264,7 @@ namespace FrigoTrack
             InviaRispostaGrezza(contesto, codiceStato, busta.ToString(Formatting.None));
         }
 
+        // Scrive la risposta HTTP finale sullo stream di output
         static void InviaRispostaGrezza(HttpListenerContext contesto, int codiceStato, string testo)
         {
             contesto.Response.StatusCode = codiceStato;
