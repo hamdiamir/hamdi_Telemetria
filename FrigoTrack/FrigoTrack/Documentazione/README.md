@@ -58,3 +58,11 @@ Esito: OK (Risposta 400 "Decifratura o Tag HMAC fallito" senza elaborare i dati)
 Test 5: Sessione inesistente
 Descrizione: Invio di una richiesta con un id_sessione errato o non registrato.
 Esito: OK (Risposta 401 Non autorizzato).
+
+IMMAGINE DOCKER
+
+A ogni push sul ramo principale, GitHub Actions costruisce l'immagine Docker del programma e la pubblica nel registro di GitHub. Per eseguirla:
+
+docker run --rm ghcr.io/NOME-UTENTE/frigotrack:latest
+
+Il container avvia il server e il simulatore dei sensori, esegue la simulazione e termina.

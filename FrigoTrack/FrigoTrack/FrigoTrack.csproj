@@ -12,4 +12,10 @@
     <PackageReference Include="Newtonsoft.Json.Schema" Version="4.0.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="schemas\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

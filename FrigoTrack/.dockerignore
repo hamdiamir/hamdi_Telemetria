@@ -1,0 +1,5 @@
+**/bin/
+**/obj/
+**/data_received/
+.git
+.vs
